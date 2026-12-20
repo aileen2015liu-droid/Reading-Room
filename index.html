@@ -7,6 +7,7 @@
 <meta name="description" content="Find books, save them to your want-to-read list, and check them out.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Comic+Neue:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   :root{
     --pink:#ffe3ee; --pink-soft:#fff0f6; --peach:#ffe7d6; --peach-soft:#fff3e8;
@@ -37,6 +38,19 @@
   button:hover{transform:translateY(-1px)}
   button:active{transform:translateY(1px)}
   .tabs button.active{background:var(--yellow); border-color:#f2cf6b}
+  .account{
+    background:var(--white); border:2px solid #ffc2d6; border-radius:22px;
+    padding:12px 16px; margin-bottom:18px; box-shadow:var(--shadow);
+    display:flex; gap:10px; align-items:center; flex-wrap:wrap; justify-content:center;
+    text-align:center;
+  }
+  .account p{margin:0; color:var(--ink-soft)}
+  .account form{display:flex; gap:8px; flex-wrap:wrap; justify-content:center}
+  .account input{
+    font:inherit; padding:9px 15px; border-radius:999px; border:2px solid #ffd6e3;
+    color:var(--ink); outline:none; min-width:min(260px,80vw);
+  }
+  .account button{background:var(--pink); border-color:#ff8fab; padding:8px 16px}
   .search{display:flex; gap:10px; margin-bottom:14px}
   .search input{
     flex:1; min-width:0; font:inherit; padding:13px 18px; border-radius:999px;
@@ -137,6 +151,8 @@
     <button id="tab-shelf" type="button">My Shelf</button>
   </nav>
 
+  <div class="account" id="account"></div>
+
   <section id="view-discover">
     <form class="search" id="search-form">
       <input id="search-input" type="search" placeholder="Search by title, author, or ISBN…" aria-label="Search books">
@@ -156,7 +172,7 @@
     </form>
   </section>
 </main>
-<footer>Book data and covers from Open Library. Your shelf saves in your own browser.</footer>
+<footer>Book data and covers from Open Library. Sign in and your shelf saves in the database, on every device.</footer>
 <div id="blurb-backdrop" hidden>
   <div class="blurb-sheet" role="dialog" aria-modal="true" aria-labelledby="blurb-title">
     <div class="blurb-head">
@@ -179,17 +195,127 @@
 "use strict";
 const GENRES = ["Fantasy","Romance","Mystery","Science Fiction","Children","History","Science","Poetry","Comics","Cooking"];
 const STORE_KEY = "reading-room-shelf-v1";
+const SUPABASE_URL = "https://rsriwrxxmplsbaziicgi.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable__Fla_McWwzUY7x09bEMvAQ_1UpQwnRb";
 let shelf = loadShelf();
 let lastResults = [];
+let currentUser = null;
+let supabaseClient = null;
+let syncTimer = null;
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
-function loadShelf(){
-  try { return JSON.parse(localStorage.getItem(STORE_KEY)) || []; }
+function loadShelf(key = STORE_KEY){
+  try { return JSON.parse(localStorage.getItem(key)) || []; }
   catch { return []; }
 }
-function saveShelf(){ localStorage.setItem(STORE_KEY, JSON.stringify(shelf)); }
+function saveShelf(){
+  const key = currentUser ? STORE_KEY + "-" + currentUser.id : STORE_KEY;
+  localStorage.setItem(key, JSON.stringify(shelf));
+  if (currentUser && supabaseClient){
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(syncShelfToDatabase, 400);
+  }
+}
+
+function shelfToRows(){
+  return shelf.map((b) => ({
+    user_id: currentUser.id,
+    book_id: String(b.id),
+    title: b.title,
+    author: b.author || "",
+    cover: b.cover || "",
+    year: String(b.year || ""),
+    book_rating: parseFloat(b.rating) || null,
+    status: b.status,
+    due: b.due || null,
+    rating: Math.round(Number(b.rating)) || 0
+  }));
+}
+
+async function syncShelfToDatabase(){
+  if (!currentUser || !supabaseClient) return;
+  try {
+    const del = await supabaseClient.from("shelf_books").delete().eq("user_id", currentUser.id);
+    if (del.error) throw del.error;
+    if (shelf.length){
+      const ins = await supabaseClient.from("shelf_books").insert(shelfToRows());
+      if (ins.error) throw ins.error;
+    }
+  } catch (err) {
+    console.warn("Shelf sync failed", err);
+    toast("Saved on this device — database sync will retry next change.");
+  }
+}
+
+async function loadShelfFromDatabase(){
+  const { data, error } = await supabaseClient
+    .from("shelf_books").select("*").order("created_at", { ascending: false });
+  if (error) throw error;
+  const remote = (data || []).map((r) => ({
+    id: r.book_id, title: r.title, author: r.author, cover: r.cover,
+    year: r.year, rating: r.rating || r.book_rating || "",
+    status: r.status, due: r.due || ""
+  }));
+  const guest = loadShelf();
+  const remoteIds = new Set(remote.map((b) => b.id));
+  const guestOnly = guest.filter((b) => !remoteIds.has(b.id));
+  shelf = [...guestOnly, ...remote];
+  localStorage.setItem(STORE_KEY + "-" + currentUser.id, JSON.stringify(shelf));
+  if (guestOnly.length) await syncShelfToDatabase();
+  renderShelf();
+}
+
+function renderAccount(){
+  const box = $("account");
+  if (!supabaseClient){
+    box.innerHTML = `<p>Your shelf saves in this browser.</p>`;
+    return;
+  }
+  if (currentUser){
+    box.innerHTML = `<p>☁️ Signed in as <strong>${esc(currentUser.email || "")}</strong> — your shelf is saved in the database.</p>
+      <button type="button" id="sign-out">Sign Out</button>`;
+    $("sign-out").addEventListener("click", async () => {
+      await supabaseClient.auth.signOut();
+    });
+  } else {
+    box.innerHTML = `<p>Sign in so your shelf follows you to any device:</p>
+      <form id="sign-in-form">
+        <input id="sign-in-email" type="email" placeholder="you@example.com" required aria-label="Email">
+        <button type="submit">Email Me a Sign-In Link</button>
+      </form>`;
+    $("sign-in-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const email = $("sign-in-email").value.trim(); if (!email) return;
+      const { error } = await supabaseClient.auth.signInWithOtp({
+        email,
+        options: { emailRedirectTo: location.origin + location.pathname }
+      });
+      toast(error ? "Hmm, that didn't work: " + error.message
+                  : "Check your email for a sign-in link 💌");
+    });
+  }
+}
+
+async function initDatabase(){
+  if (!SUPABASE_URL.startsWith("https://") || !window.supabase){
+    renderAccount(); return;
+  }
+  supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  supabaseClient.auth.onAuthStateChange(async (_event, session) => {
+    const wasSignedIn = !!currentUser;
+    currentUser = session ? session.user : null;
+    renderAccount();
+    if (currentUser){
+      try { await loadShelfFromDatabase(); }
+      catch (err) { console.warn("Shelf load failed", err); }
+    } else if (wasSignedIn){
+      shelf = loadShelf();
+      renderShelf();
+    }
+  });
+}
 function toast(msg){
   const t = $("toast"); t.textContent = msg; t.classList.add("show");
   clearTimeout(t._timer); t._timer = setTimeout(() => t.classList.remove("show"), 2600);
@@ -455,6 +581,7 @@ $("blurb-actions").addEventListener("click", (e) => {
 });
 
 renderShelf();
+initDatabase();
 </script>
 </body>
 </html>

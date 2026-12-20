@@ -9,7 +9,11 @@ A public book app by Aileen, managed by Muse.
 - **Check out** a book from the list — it gets a due date three weeks out,
   and can be renewed, returned, or marked finished with a star rating.
 - Books can also be added by hand.
-- Each visitor's shelf saves in their own browser (localStorage).
+- Everyone gets their own account: sign in with an email link and your
+  shelf saves in a Supabase Postgres database (table `shelf_books`,
+  see `database.sql`), so it follows you to any device. Row-level
+  security means each person can only see their own books. Guests'
+  shelves save in their browser and move into their account on sign-in.
 
 Style: light pink, peach, and pastel yellow, Comic Sans, books in one
 vertical scroll. No cats.
