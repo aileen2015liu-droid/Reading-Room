@@ -137,6 +137,8 @@
   #toast.show{transform:translate(-50%,0)}
   footer{text-align:center; color:var(--ink-soft); padding:24px; font-size:.92rem}
   .book{cursor:pointer}
+  .book img,.book .no-cover{cursor:pointer; transition:transform .15s ease}
+  .book img:hover,.book .no-cover:hover{transform:scale(1.04) rotate(-1deg)}
   .tap-hint{font-size:.85rem; color:var(--ink-soft); margin:10px 0 0}
   #blurb-backdrop{
     position:fixed; inset:0; background:rgba(91,53,80,.45); z-index:20;
@@ -436,13 +438,13 @@ function coverHtml(book){
 }
 function bookCard(book, buttons, extra = ""){
   const meta = [book.year, book.rating ? "★ " + Number(book.rating).toFixed(1) : ""].filter(Boolean).join(" · ");
-  return `<article class="book" data-open="${esc(book.id)}" title="Tap to read the back blurb">${coverHtml(book)}<div>
+  return `<article class="book" data-open="${esc(book.id)}" title="Tap the book pic to read the back blurb">${coverHtml(book)}<div>
     <h3>${esc(book.title)}</h3>
     <p class="author">${esc(book.author || "Unknown author")}</p>
     ${meta ? `<p class="meta">${esc(meta)}</p>` : ""}
     ${extra}
     <div class="actions">${buttons}</div>
-    <p class="tap-hint">Tap the book to read the back blurb 📖</p>
+    <p class="tap-hint">Tap the book pic to read the back blurb 📖</p>
   </div></article>`;
 }
 
