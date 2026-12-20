@@ -4,6 +4,7 @@ A public book app by Aileen, managed by Muse.
 
 - Find books by title, author, or ISBN, or browse genre shelves
   (book data and covers come from the Open Library catalog).
+- Tap any book to read its back blurb.
 - Save books to a **Want to Read** list.
 - **Check out** a book from the list — it gets a due date three weeks out,
   and can be renewed, returned, or marked finished with a star rating.

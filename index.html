@@ -95,6 +95,30 @@
   }
   #toast.show{transform:translate(-50%,0)}
   footer{text-align:center; color:var(--ink-soft); padding:24px; font-size:.92rem}
+  .book{cursor:pointer}
+  .tap-hint{font-size:.85rem; color:var(--ink-soft); margin:10px 0 0}
+  #blurb-backdrop{
+    position:fixed; inset:0; background:rgba(91,53,80,.45); z-index:20;
+    display:flex; align-items:flex-end; justify-content:center; padding:0;
+  }
+  #blurb-backdrop[hidden]{display:none}
+  .blurb-sheet{
+    background:linear-gradient(180deg,var(--pink-soft),var(--yellow-soft));
+    width:100%; max-width:680px; max-height:88vh; overflow-y:auto;
+    border-radius:28px 28px 0 0; padding:24px 22px 30px; box-shadow:var(--shadow);
+    border:3px solid #ffc2d6; border-bottom:none;
+  }
+  @media (min-width:700px){
+    #blurb-backdrop{align-items:center; padding:20px}
+    .blurb-sheet{border-radius:28px; border-bottom:3px solid #ffc2d6}
+  }
+  .blurb-head{display:flex; gap:18px; align-items:flex-start}
+  .blurb-head img{width:96px; height:144px; object-fit:cover; border-radius:12px; flex:none; background:var(--pink)}
+  .blurb-head h2{margin:2px 0 4px; font-size:1.55rem; line-height:1.25}
+  .blurb-close{margin-left:auto; flex:none; padding:6px 14px}
+  .blurb-label{font-weight:700; margin:20px 0 8px; color:var(--ink-soft)}
+  .blurb-text{line-height:1.65; font-size:1.05rem; white-space:pre-line}
+  .blurb-sheet .actions{margin-top:20px}
   @media (max-width:520px){
     .book{gap:13px; padding:14px}
     .book img,.no-cover{width:82px; height:123px}
@@ -133,6 +157,22 @@
   </section>
 </main>
 <footer>Book data and covers from Open Library. Your shelf saves in your own browser.</footer>
+<div id="blurb-backdrop" hidden>
+  <div class="blurb-sheet" role="dialog" aria-modal="true" aria-labelledby="blurb-title">
+    <div class="blurb-head">
+      <div id="blurb-cover"></div>
+      <div>
+        <h2 id="blurb-title"></h2>
+        <p class="author" id="blurb-author"></p>
+        <p class="meta" id="blurb-meta"></p>
+      </div>
+      <button class="blurb-close" id="blurb-close" type="button" aria-label="Close">✕</button>
+    </div>
+    <p class="blurb-label">📖 Back of the book</p>
+    <div class="blurb-text" id="blurb-text">Loading…</div>
+    <div class="actions" id="blurb-actions"></div>
+  </div>
+</div>
 <div id="toast" role="status"></div>
 
 <script>
@@ -171,12 +211,13 @@ function coverHtml(book){
 }
 function bookCard(book, buttons, extra = ""){
   const meta = [book.year, book.rating ? "★ " + Number(book.rating).toFixed(1) : ""].filter(Boolean).join(" · ");
-  return `<article class="book">${coverHtml(book)}<div>
+  return `<article class="book" data-open="${esc(book.id)}" title="Tap to read the back blurb">${coverHtml(book)}<div>
     <h3>${esc(book.title)}</h3>
     <p class="author">${esc(book.author || "Unknown author")}</p>
     ${meta ? `<p class="meta">${esc(meta)}</p>` : ""}
     ${extra}
     <div class="actions">${buttons}</div>
+    <p class="tap-hint">Tap the book to read the back blurb 📖</p>
   </div></article>`;
 }
 
@@ -287,10 +328,15 @@ $("search-form").addEventListener("submit", (e) => {
 });
 
 $("results").addEventListener("click", (e) => {
-  const btn = e.target.closest("[data-act]"); if (!btn) return;
-  const book = lastResults[Number(btn.dataset.i)]; if (!book) return;
-  addToShelf(book, btn.dataset.act === "checkout" ? "out" : "want");
-  btn.closest(".actions").innerHTML = `<button class="small" disabled>On your shelf ✓</button>`;
+  const btn = e.target.closest("[data-act]");
+  if (btn){
+    const book = lastResults[Number(btn.dataset.i)]; if (!book) return;
+    addToShelf(book, btn.dataset.act === "checkout" ? "out" : "want");
+    btn.closest(".actions").innerHTML = `<button class="small" disabled>On your shelf ✓</button>`;
+    return;
+  }
+  const card = e.target.closest("[data-open]"); if (!card) return;
+  const book = findBook(card.dataset.open); if (book) openBlurb(book);
 });
 
 $("shelf").addEventListener("click", (e) => {
@@ -299,7 +345,12 @@ $("shelf").addEventListener("click", (e) => {
     shelf[Number(star.dataset.i)].rating = Number(star.dataset.star);
     saveShelf(); renderShelf(); return;
   }
-  const btn = e.target.closest("[data-shelf]"); if (!btn) return;
+  const btn = e.target.closest("[data-shelf]");
+  if (!btn){
+    const card = e.target.closest("[data-open]"); if (!card) return;
+    const found = findBook(card.dataset.open); if (found) openBlurb(found);
+    return;
+  }
   const i = Number(btn.dataset.i), book = shelf[i]; if (!book) return;
   const act = btn.dataset.shelf;
   if (act === "checkout"){ book.status = "out"; book.due = dueDate(); toast(`Checked out! Due ${fmtDate(book.due)}.`); }
@@ -319,6 +370,88 @@ $("add-form").addEventListener("submit", (e) => {
     author: $("add-author").value.trim(), cover: "", year: "", rating: ""
   }, "want");
   e.target.reset();
+});
+
+const blurbCache = {};
+let blurbBook = null;
+
+function cleanBlurb(text){
+  return String(text || "")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/\*([^*]+)\*/g, "$1")
+    .replace(/^#+\s*/gm, "")
+    .trim();
+}
+
+async function fetchBlurb(book){
+  if (blurbCache[book.id]) return blurbCache[book.id];
+  let blurb = "";
+  if (String(book.id).startsWith("/works/")){
+    const res = await fetch("https://openlibrary.org" + book.id + ".json");
+    if (res.ok){
+      const data = await res.json();
+      const desc = data.description;
+      blurb = cleanBlurb(typeof desc === "string" ? desc : (desc && desc.value) || "");
+      if (!blurb && data.first_sentence){
+        const fs = data.first_sentence;
+        blurb = cleanBlurb(typeof fs === "string" ? fs : fs.value || "");
+      }
+    }
+  }
+  blurbCache[book.id] = blurb;
+  return blurb;
+}
+
+function renderBlurbActions(){
+  const saved = shelf.some((s) => s.id === blurbBook.id);
+  $("blurb-actions").innerHTML = saved
+    ? `<button class="small" disabled>On your shelf ✓</button>`
+    : `<button class="primary small" data-blurb-act="want">Want to Read</button>
+       <button class="checkout small" data-blurb-act="checkout">Check Out</button>`;
+}
+
+async function openBlurb(book){
+  blurbBook = book;
+  $("blurb-cover").innerHTML = book.cover
+    ? `<img src="${esc(book.cover)}" alt="Cover of ${esc(book.title)}">` : "";
+  $("blurb-title").textContent = book.title;
+  $("blurb-author").textContent = book.author || "Unknown author";
+  $("blurb-meta").textContent = [book.year, book.rating ? "★ " + Number(book.rating).toFixed(1) : ""].filter(Boolean).join(" · ");
+  $("blurb-text").textContent = "Loading the back blurb…";
+  renderBlurbActions();
+  $("blurb-backdrop").hidden = false;
+  document.body.style.overflow = "hidden";
+  try {
+    const blurb = await fetchBlurb(book);
+    if (blurbBook !== book) return;
+    $("blurb-text").textContent = blurb ||
+      "No back blurb for this one yet — the catalog doesn't have a description for it. 🌷";
+  } catch {
+    if (blurbBook === book)
+      $("blurb-text").textContent = "Hmm, the blurb didn't load. Check your connection and tap the book again.";
+  }
+}
+
+function closeBlurb(){
+  $("blurb-backdrop").hidden = true;
+  document.body.style.overflow = "";
+  blurbBook = null;
+}
+
+function findBook(id){
+  return lastResults.find((b) => b.id === id) || shelf.find((b) => b.id === id);
+}
+
+$("blurb-close").addEventListener("click", closeBlurb);
+$("blurb-backdrop").addEventListener("click", (e) => {
+  if (e.target === $("blurb-backdrop")) closeBlurb();
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeBlurb(); });
+$("blurb-actions").addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-blurb-act]"); if (!btn || !blurbBook) return;
+  addToShelf(blurbBook, btn.dataset.blurbAct === "checkout" ? "out" : "want");
+  renderBlurbActions();
 });
 
 renderShelf();
