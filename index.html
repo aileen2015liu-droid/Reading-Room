@@ -464,6 +464,18 @@ async function fetchBooks(query){
   }));
 }
 
+function renderResults(){
+  if (!lastResults.length) return;
+  $("results").innerHTML = `<div class="books">` + lastResults.map((b, i) => {
+    const saved = shelf.find((s) => s.id === b.id);
+    const buttons = saved
+      ? `<button class="small" disabled>On your shelf ✓</button>`
+      : `<button class="primary small" data-act="want" data-i="${i}">Want to Read</button>
+         <button class="checkout small" data-act="checkout" data-i="${i}">Check Out</button>`;
+    return bookCard(b, buttons);
+  }).join("") + `</div>`;
+}
+
 async function showResults(query, label){
   $("results").innerHTML = `<p class="hint">Looking for ${esc(label)}…</p>`;
   try {
@@ -472,14 +484,7 @@ async function showResults(query, label){
       $("results").innerHTML = `<p class="hint">No books found for ${esc(label)}. Try another search 🌷</p>`;
       return;
     }
-    $("results").innerHTML = `<div class="books">` + lastResults.map((b, i) => {
-      const saved = shelf.find((s) => s.id === b.id);
-      const buttons = saved
-        ? `<button class="small" disabled>On your shelf ✓</button>`
-        : `<button class="primary small" data-act="want" data-i="${i}">Want to Read</button>
-           <button class="checkout small" data-act="checkout" data-i="${i}">Check Out</button>`;
-      return bookCard(b, buttons);
-    }).join("") + `</div>`;
+    renderResults();
   } catch {
     $("results").innerHTML = `<p class="hint">Hmm, the book search didn't work. Check your connection and try again.</p>`;
   }
@@ -527,6 +532,7 @@ function renderShelf(){
     : `<p class="hint">Finished books will live here.</p>`;
 
   $("shelf").innerHTML = html;
+  renderResults();
 }
 
 function showView(name){
