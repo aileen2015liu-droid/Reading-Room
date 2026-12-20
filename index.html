@@ -541,6 +541,7 @@ function showView(name){
   $("tab-discover").classList.toggle("active", name === "discover");
   $("tab-shelf").classList.toggle("active", name === "shelf");
   if (name === "shelf") renderShelf();
+  if (name === "discover") renderResults();
 }
 
 $("tab-discover").addEventListener("click", () => showView("discover"));
