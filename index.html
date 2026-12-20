@@ -291,6 +291,9 @@ async function loadShelfFromDatabase(){
   const guestOnly = guest.filter((b) => !remoteIds.has(b.id));
   shelf = [...guestOnly, ...remote];
   localStorage.setItem(STORE_KEY + "-" + currentUser.id, JSON.stringify(shelf));
+  // Guest books now live in the account. Clear the guest copy so a book
+  // removed later can't sneak back in on the next sign-in load.
+  if (guest.length) localStorage.removeItem(STORE_KEY);
   if (guestOnly.length) await syncShelfToDatabase();
   renderShelf();
 }
@@ -404,11 +407,14 @@ async function initDatabase(){
     renderAccount(); return;
   }
   supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-  supabaseClient.auth.onAuthStateChange(async (_event, session) => {
+  supabaseClient.auth.onAuthStateChange(async (event, session) => {
     const wasSignedIn = !!currentUser;
     currentUser = session ? session.user : null;
     renderAccount();
-    if (currentUser){
+    // Only (re)load the shelf on a real sign-in. Token refreshes and
+    // profile updates must not overwrite local changes or resurrect
+    // books the user just removed.
+    if (currentUser && (event === "INITIAL_SESSION" || event === "SIGNED_IN")){
       try { await loadShelfFromDatabase(); }
       catch (err) { console.warn("Shelf load failed", err); }
     } else if (wasSignedIn){
