@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reading Room — Want to Read Books</title>
+<meta name="description" content="Find books, save them to your want-to-read list, and check them out.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Comic+Neue:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --pink:#ffe3ee; --pink-soft:#fff0f6; --peach:#ffe7d6; --peach-soft:#fff3e8;
+    --yellow:#fff3bf; --yellow-soft:#fff9db; --ink:#5b3550; --ink-soft:#8a5a76;
+    --white:#fffdfb; --shadow:0 6px 20px rgba(219,140,170,.22);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; color:var(--ink);
+    font-family:"Comic Sans MS","Comic Neue","Chalkboard SE",cursive,sans-serif;
+    background:linear-gradient(180deg,var(--pink-soft),var(--peach-soft) 55%,var(--yellow-soft));
+    min-height:100vh;
+  }
+  header{
+    background:linear-gradient(90deg,var(--pink),var(--peach),var(--yellow));
+    padding:28px 18px 20px; text-align:center;
+    border-bottom:4px dotted #ffc2d6;
+  }
+  header h1{margin:0; font-size:clamp(2rem,6vw,3.2rem)}
+  header p{margin:6px 0 0; color:var(--ink-soft); font-size:1.05rem}
+  main{max-width:760px; margin:0 auto; padding:18px 16px 70px}
+  .tabs{display:flex; gap:10px; justify-content:center; margin:8px 0 20px; flex-wrap:wrap}
+  button{
+    font:inherit; cursor:pointer; border:2px solid #ffb3c9; color:var(--ink);
+    background:var(--white); border-radius:999px; padding:9px 18px; font-weight:700;
+    transition:transform .12s ease, background .12s ease;
+  }
+  button:hover{transform:translateY(-1px)}
+  button:active{transform:translateY(1px)}
+  .tabs button.active{background:var(--yellow); border-color:#f2cf6b}
+  .search{display:flex; gap:10px; margin-bottom:14px}
+  .search input{
+    flex:1; min-width:0; font:inherit; padding:13px 18px; border-radius:999px;
+    border:2px solid #ffc2d6; background:var(--white); color:var(--ink); outline:none;
+  }
+  .search input:focus{border-color:#ff8fab}
+  .search button{background:var(--peach); border-color:#ffb98a}
+  .genres{display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin-bottom:22px}
+  .genres button{padding:6px 14px; font-weight:400; background:var(--yellow-soft); border-color:#f2dd8f}
+  .genres button.active{background:var(--pink); border-color:#ff8fab; font-weight:700}
+  .hint{text-align:center; color:var(--ink-soft); padding:34px 12px; font-size:1.1rem}
+  .books{display:flex; flex-direction:column; gap:18px}
+  .book{
+    display:flex; gap:18px; padding:18px; border-radius:26px; box-shadow:var(--shadow);
+    border:2px solid rgba(255,255,255,.8);
+  }
+  .book:nth-child(3n+1){background:var(--pink-soft)}
+  .book:nth-child(3n+2){background:var(--peach-soft)}
+  .book:nth-child(3n){background:var(--yellow-soft)}
+  .book img{
+    width:110px; height:165px; object-fit:cover; border-radius:12px; flex:none;
+    background:var(--pink); box-shadow:0 4px 12px rgba(0,0,0,.15);
+  }
+  .no-cover{
+    width:110px; height:165px; flex:none; border-radius:12px; display:flex;
+    align-items:center; justify-content:center; text-align:center; padding:10px;
+    background:linear-gradient(160deg,var(--pink),var(--yellow)); font-size:.9rem;
+  }
+  .book h3{margin:2px 0 4px; font-size:1.35rem; line-height:1.25}
+  .author{color:var(--ink-soft); margin:0 0 8px}
+  .meta{font-size:.92rem; color:var(--ink-soft); margin:0 0 12px}
+  .actions{display:flex; gap:8px; flex-wrap:wrap}
+  .actions .primary{background:var(--pink); border-color:#ff8fab}
+  .actions .checkout{background:var(--yellow); border-color:#f2cf6b}
+  .actions .small{padding:6px 13px; font-size:.92rem}
+  h2.section{margin:30px 4px 14px; font-size:1.5rem}
+  .due{
+    display:inline-block; background:var(--white); border:2px dashed #ffb98a;
+    border-radius:14px; padding:5px 12px; margin-bottom:12px; font-weight:700;
+  }
+  .stars button{border:none; background:none; padding:2px; font-size:1.5rem; color:#e8c9d8}
+  .stars button.on{color:#f5b301}
+  form.add{
+    background:var(--white); border:2px solid #ffc2d6; border-radius:26px;
+    padding:18px; display:flex; flex-direction:column; gap:10px; box-shadow:var(--shadow);
+  }
+  form.add input{
+    font:inherit; padding:11px 16px; border-radius:16px; border:2px solid #ffd6e3;
+    color:var(--ink); outline:none; width:100%;
+  }
+  form.add button{background:var(--peach); align-self:flex-start}
+  #toast{
+    position:fixed; left:50%; bottom:26px; transform:translate(-50%,90px);
+    background:var(--ink); color:#fff; padding:12px 22px; border-radius:999px;
+    transition:transform .25s ease; z-index:10; max-width:90vw; text-align:center;
+  }
+  #toast.show{transform:translate(-50%,0)}
+  footer{text-align:center; color:var(--ink-soft); padding:24px; font-size:.92rem}
+  @media (max-width:520px){
+    .book{gap:13px; padding:14px}
+    .book img,.no-cover{width:82px; height:123px}
+    .book h3{font-size:1.12rem}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>📚 Reading Room</h1>
+  <p>Find a book, save it for later, check it out when you're ready.</p>
+</header>
+<main>
+  <nav class="tabs">
+    <button id="tab-discover" class="active" type="button">Discover</button>
+    <button id="tab-shelf" type="button">My Shelf</button>
+  </nav>
+
+  <section id="view-discover">
+    <form class="search" id="search-form">
+      <input id="search-input" type="search" placeholder="Search by title, author, or ISBN…" aria-label="Search books">
+      <button type="submit">Search</button>
+    </form>
+    <div class="genres" id="genres"></div>
+    <div id="results"><p class="hint">What will you read next?<br>Search for a book or pick a shelf above. 🌸</p></div>
+  </section>
+
+  <section id="view-shelf" hidden>
+    <div id="shelf"></div>
+    <h2 class="section">Add a book by hand</h2>
+    <form class="add" id="add-form">
+      <input id="add-title" placeholder="Book title" required>
+      <input id="add-author" placeholder="Author (optional)">
+      <button type="submit">Add to Want to Read</button>
+    </form>
+  </section>
+</main>
+<footer>Book data and covers from Open Library. Your shelf saves in your own browser.</footer>
+<div id="toast" role="status"></div>
+
+<script>
+"use strict";
+const GENRES = ["Fantasy","Romance","Mystery","Science Fiction","Children","History","Science","Poetry","Comics","Cooking"];
+const STORE_KEY = "reading-room-shelf-v1";
+let shelf = loadShelf();
+let lastResults = [];
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function loadShelf(){
+  try { return JSON.parse(localStorage.getItem(STORE_KEY)) || []; }
+  catch { return []; }
+}
+function saveShelf(){ localStorage.setItem(STORE_KEY, JSON.stringify(shelf)); }
+function toast(msg){
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(t._timer); t._timer = setTimeout(() => t.classList.remove("show"), 2600);
+}
+function dueDate(from = new Date()){
+  const d = new Date(from); d.setDate(d.getDate() + 21); return d.toISOString();
+}
+function fmtDate(iso){
+  return new Date(iso).toLocaleDateString(undefined, {month:"short", day:"numeric", year:"numeric"});
+}
+function daysLeft(iso){
+  return Math.ceil((new Date(iso) - new Date()) / 86400000);
+}
+
+function coverHtml(book){
+  return book.cover
+    ? `<img src="${esc(book.cover)}" alt="Cover of ${esc(book.title)}" loading="lazy">`
+    : `<div class="no-cover">${esc(book.title)}</div>`;
+}
+function bookCard(book, buttons, extra = ""){
+  const meta = [book.year, book.rating ? "★ " + Number(book.rating).toFixed(1) : ""].filter(Boolean).join(" · ");
+  return `<article class="book">${coverHtml(book)}<div>
+    <h3>${esc(book.title)}</h3>
+    <p class="author">${esc(book.author || "Unknown author")}</p>
+    ${meta ? `<p class="meta">${esc(meta)}</p>` : ""}
+    ${extra}
+    <div class="actions">${buttons}</div>
+  </div></article>`;
+}
+
+async function fetchBooks(query){
+  const fields = "key,title,author_name,cover_i,first_publish_year,ratings_average";
+  const url = "https://openlibrary.org/search.json?limit=24&fields=" + fields + "&q=" + encodeURIComponent(query);
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("Search failed");
+  const data = await res.json();
+  return (data.docs || []).map((d) => ({
+    id: d.key,
+    title: d.title || "Untitled",
+    author: (d.author_name || []).join(", "),
+    cover: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg` : "",
+    year: d.first_publish_year || "",
+    rating: d.ratings_average || ""
+  }));
+}
+
+async function showResults(query, label){
+  $("results").innerHTML = `<p class="hint">Looking for ${esc(label)}…</p>`;
+  try {
+    lastResults = await fetchBooks(query);
+    if (!lastResults.length){
+      $("results").innerHTML = `<p class="hint">No books found for ${esc(label)}. Try another search 🌷</p>`;
+      return;
+    }
+    $("results").innerHTML = `<div class="books">` + lastResults.map((b, i) => {
+      const saved = shelf.find((s) => s.id === b.id);
+      const buttons = saved
+        ? `<button class="small" disabled>On your shelf ✓</button>`
+        : `<button class="primary small" data-act="want" data-i="${i}">Want to Read</button>
+           <button class="checkout small" data-act="checkout" data-i="${i}">Check Out</button>`;
+      return bookCard(b, buttons);
+    }).join("") + `</div>`;
+  } catch {
+    $("results").innerHTML = `<p class="hint">Hmm, the book search didn't work. Check your connection and try again.</p>`;
+  }
+}
+
+function addToShelf(book, status){
+  if (shelf.some((s) => s.id === book.id)){ toast("That book is already on your shelf."); return; }
+  shelf.unshift({ ...book, status, due: status === "out" ? dueDate() : "", rating: 0 });
+  saveShelf(); renderShelf();
+  toast(status === "out" ? `Checked out! Due ${fmtDate(shelf[0].due)}.` : "Added to your Want to Read list 🌸");
+}
+
+function renderShelf(){
+  const want = shelf.filter((b) => b.status === "want");
+  const out = shelf.filter((b) => b.status === "out");
+  const done = shelf.filter((b) => b.status === "finished");
+  const idx = (b) => shelf.indexOf(b);
+  let html = "";
+
+  html += `<h2 class="section">Want to Read (${want.length})</h2>`;
+  html += want.length ? `<div class="books">` + want.map((b) => bookCard(b,
+    `<button class="checkout small" data-shelf="checkout" data-i="${idx(b)}">Check Out</button>
+     <button class="small" data-shelf="remove" data-i="${idx(b)}">Remove</button>`)).join("") + `</div>`
+    : `<p class="hint">Nothing here yet — find a book in Discover.</p>`;
+
+  html += `<h2 class="section">Checked Out (${out.length})</h2>`;
+  html += out.length ? `<div class="books">` + out.map((b) => {
+    const left = daysLeft(b.due);
+    const due = `<div><span class="due">Due ${fmtDate(b.due)} · ${left < 0 ? Math.abs(left) + " days overdue" : left + " days left"}</span></div>`;
+    return bookCard(b,
+      `<button class="primary small" data-shelf="finish" data-i="${idx(b)}">Finished!</button>
+       <button class="small" data-shelf="renew" data-i="${idx(b)}">Renew</button>
+       <button class="small" data-shelf="return" data-i="${idx(b)}">Return to List</button>`, due);
+  }).join("") + `</div>`
+    : `<p class="hint">No books checked out right now.</p>`;
+
+  html += `<h2 class="section">Finished (${done.length})</h2>`;
+  html += done.length ? `<div class="books">` + done.map((b) => {
+    const stars = `<div class="stars">` + [1,2,3,4,5].map((n) =>
+      `<button type="button" class="${b.rating >= n ? "on" : ""}" data-star="${n}" data-i="${idx(b)}" aria-label="${n} stars">★</button>`).join("") + `</div>`;
+    return bookCard(b,
+      `<button class="small" data-shelf="again" data-i="${idx(b)}">Want to Read Again</button>
+       <button class="small" data-shelf="remove" data-i="${idx(b)}">Remove</button>`, stars);
+  }).join("") + `</div>`
+    : `<p class="hint">Finished books will live here.</p>`;
+
+  $("shelf").innerHTML = html;
+}
+
+function showView(name){
+  $("view-discover").hidden = name !== "discover";
+  $("view-shelf").hidden = name !== "shelf";
+  $("tab-discover").classList.toggle("active", name === "discover");
+  $("tab-shelf").classList.toggle("active", name === "shelf");
+  if (name === "shelf") renderShelf();
+}
+
+$("tab-discover").addEventListener("click", () => showView("discover"));
+$("tab-shelf").addEventListener("click", () => showView("shelf"));
+
+$("genres").innerHTML = GENRES.map((g) => `<button type="button" data-genre="${esc(g)}">${esc(g)}</button>`).join("");
+$("genres").addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-genre]"); if (!btn) return;
+  document.querySelectorAll("#genres button").forEach((b) => b.classList.toggle("active", b === btn));
+  showResults("subject:" + btn.dataset.genre.toLowerCase(), btn.dataset.genre + " books");
+});
+
+$("search-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const q = $("search-input").value.trim(); if (!q) return;
+  document.querySelectorAll("#genres button").forEach((b) => b.classList.remove("active"));
+  showResults(q, "“" + q + "”");
+});
+
+$("results").addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-act]"); if (!btn) return;
+  const book = lastResults[Number(btn.dataset.i)]; if (!book) return;
+  addToShelf(book, btn.dataset.act === "checkout" ? "out" : "want");
+  btn.closest(".actions").innerHTML = `<button class="small" disabled>On your shelf ✓</button>`;
+});
+
+$("shelf").addEventListener("click", (e) => {
+  const star = e.target.closest("[data-star]");
+  if (star){
+    shelf[Number(star.dataset.i)].rating = Number(star.dataset.star);
+    saveShelf(); renderShelf(); return;
+  }
+  const btn = e.target.closest("[data-shelf]"); if (!btn) return;
+  const i = Number(btn.dataset.i), book = shelf[i]; if (!book) return;
+  const act = btn.dataset.shelf;
+  if (act === "checkout"){ book.status = "out"; book.due = dueDate(); toast(`Checked out! Due ${fmtDate(book.due)}.`); }
+  if (act === "renew"){ book.due = dueDate(new Date(book.due)); toast(`Renewed — now due ${fmtDate(book.due)}.`); }
+  if (act === "return"){ book.status = "want"; book.due = ""; }
+  if (act === "finish"){ book.status = "finished"; book.due = ""; toast("Finished! Give it some stars ⭐"); }
+  if (act === "again"){ book.status = "want"; }
+  if (act === "remove"){ shelf.splice(i, 1); toast("Removed from your shelf."); }
+  saveShelf(); renderShelf();
+});
+
+$("add-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const title = $("add-title").value.trim(); if (!title) return;
+  addToShelf({
+    id: "manual-" + Date.now(), title,
+    author: $("add-author").value.trim(), cover: "", year: "", rating: ""
+  }, "want");
+  e.target.reset();
+});
+
+renderShelf();
+</script>
+</body>
+</html>
