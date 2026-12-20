@@ -16,7 +16,7 @@ A public book app by Aileen, managed by Muse.
   shelves save in their browser and move into their account on sign-in.
 
 Style: light pink, peach, and pastel yellow, Comic Sans, books in one
-vertical scroll. No cats.
+vertical scroll, with kawaii reading cats.
 
 ## Run it
 
