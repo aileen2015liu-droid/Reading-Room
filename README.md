@@ -1,6 +1,6 @@
 # Reading Room — Want to Read Books
 
-A public book app by Aileen, managed by Muse.
+A public book app, managed by Muse.
 
 - Find books by title, author, or ISBN, or browse genre shelves
   (book data and covers come from the Open Library catalog).
