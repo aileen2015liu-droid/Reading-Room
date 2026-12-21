@@ -167,6 +167,13 @@
   .blurb-label{font-weight:700; margin:20px 0 8px; color:var(--ink-soft)}
   .blurb-text{line-height:1.65; font-size:1.05rem; white-space:pre-line}
   .blurb-sheet .actions{margin-top:20px}
+  .where-btns{display:flex; flex-wrap:wrap; gap:9px}
+  .where-btns a{
+    font:inherit; font-weight:700; color:var(--ink); text-decoration:none;
+    background:var(--yellow); border:2px solid #ffd166; border-radius:999px;
+    padding:9px 16px; box-shadow:var(--shadow);
+  }
+  .where-btns a:first-child{background:var(--pink-soft); border-color:#ffb3c9}
   @media (max-width:520px){
     .book{gap:13px; padding:14px}
     .book img,.no-cover{width:82px; height:123px}
@@ -220,6 +227,8 @@
     </div>
     <p class="blurb-label">📖 Back of the book</p>
     <div class="blurb-text" id="blurb-text">Loading…</div>
+    <p class="blurb-label">📍 Where to get this book</p>
+    <div class="where-btns" id="where-btns"></div>
     <div class="actions" id="blurb-actions"></div>
   </div>
 </div>
@@ -461,7 +470,7 @@ function bookCard(book, buttons, extra = ""){
 }
 
 async function fetchBooks(query){
-  const fields = "key,title,author_name,cover_i,first_publish_year,ratings_average";
+  const fields = "key,title,author_name,cover_i,first_publish_year,ratings_average,isbn";
   const url = "https://openlibrary.org/search.json?limit=24&fields=" + fields + "&q=" + encodeURIComponent(query);
   const res = await fetch(url);
   if (!res.ok) throw new Error("Search failed");
@@ -472,7 +481,8 @@ async function fetchBooks(query){
     author: (d.author_name || []).join(", "),
     cover: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg` : "",
     year: d.first_publish_year || "",
-    rating: d.ratings_average || ""
+    rating: d.ratings_average || "",
+    isbn: (d.isbn && d.isbn[0]) || ""
   }));
 }
 
@@ -657,6 +667,20 @@ function renderBlurbActions(){
        <button class="checkout small" data-blurb-act="checkout">Check Out</button>`;
 }
 
+function renderWhere(book){
+  const q = encodeURIComponent(book.isbn || (book.title + " " + (book.author || "")));
+  const tq = encodeURIComponent(book.title + " " + (book.author || ""));
+  const links = [];
+  if (String(book.id).startsWith("/works/"))
+    links.push(["📖 Borrow or read on Open Library", "https://openlibrary.org" + book.id]);
+  links.push(["🏫 Find it at a library", "https://search.worldcat.org/search?q=" + q]);
+  links.push(["🔎 Google Books", "https://www.google.com/search?tbm=bks&q=" + q]);
+  links.push(["🛒 Buy on Bookshop.org", "https://bookshop.org/search?keywords=" + tq]);
+  links.push(["📦 Buy on Amazon", "https://www.amazon.com/s?k=" + q]);
+  $("where-btns").innerHTML = links.map(([label, url]) =>
+    `<a href="${esc(url)}" target="_blank" rel="noopener">${label}</a>`).join("");
+}
+
 async function openBlurb(book){
   blurbBook = book;
   $("blurb-cover").innerHTML = book.cover
@@ -666,6 +690,7 @@ async function openBlurb(book){
   $("blurb-meta").textContent = [book.year, book.rating ? "★ " + Number(book.rating).toFixed(1) : ""].filter(Boolean).join(" · ");
   $("blurb-text").textContent = "Loading the back blurb…";
   renderBlurbActions();
+  renderWhere(book);
   $("blurb-backdrop").hidden = false;
   document.body.style.overflow = "hidden";
   try {
